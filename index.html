@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ぷよぷよ">
+<meta name="theme-color" content="#1a1a3e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%231a1a3e'/><circle cx='65' cy='75' r='32' fill='%23ff4d6d'/><circle cx='115' cy='75' r='32' fill='%234dd2ff'/><circle cx='65' cy='125' r='32' fill='%23ffe066'/><circle cx='115' cy='125' r='32' fill='%237fff7f'/></svg>">
+<title>ぷよぷよ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  body {
+    background: linear-gradient(135deg, #1a1a3e 0%, #2d1b4e 100%);
+    font-family: "Helvetica Neue", "Hiragino Sans", Arial, sans-serif;
+    color: #fff;
+    user-select: none;
+    -webkit-user-select: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-width: 500px;
+    margin: 0 auto;
+    padding: 8px;
+    gap: 8px;
+  }
+  .header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+  }
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .label {
+    font-size: 10px;
+    color: #ffd966;
+    letter-spacing: 2px;
+  }
+  .score {
+    font-size: 28px;
+    font-weight: bold;
+    line-height: 1;
+  }
+  .chain {
+    font-size: 14px;
+    color: #ff6b9d;
+    height: 18px;
+    font-weight: bold;
+  }
+  .next-block {
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,217,102,0.4);
+    border-radius: 8px;
+    padding: 4px 8px;
+    text-align: center;
+  }
+  #nextCanvas {
+    background: #0a0a1f;
+    border-radius: 4px;
+    display: block;
+  }
+  .board-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  #board {
+    background: #0a0a1f;
+    border: 3px solid #ffd966;
+    border-radius: 8px;
+    box-shadow: 0 0 20px rgba(255,217,102,0.3);
+    display: block;
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 1 / 2;
+    touch-action: none;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 4px;
+  }
+  .dpad, .actions {
+    display: grid;
+    gap: 6px;
+  }
+  .dpad {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .dpad button:nth-child(1) { grid-column: 1; grid-row: 1 / span 2; }
+  .dpad button:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+  .dpad button:nth-child(3) { grid-column: 3; grid-row: 1 / span 2; }
+  .actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .actions button.wide { grid-column: 1 / span 2; }
+  button.btn {
+    background: rgba(255,217,102,0.15);
+    border: 2px solid rgba(255,217,102,0.5);
+    color: #ffd966;
+    font-size: 24px;
+    font-weight: bold;
+    border-radius: 12px;
+    padding: 16px 0;
+    cursor: pointer;
+    transition: transform 0.05s, background 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button.btn:active {
+    background: rgba(255,217,102,0.4);
+    transform: scale(0.95);
+  }
+  .gameover {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+    z-index: 10;
+  }
+  .gameover.show { display: flex; }
+  .gameover h1 {
+    font-size: 40px;
+    color: #ff6b9d;
+    text-shadow: 0 0 20px rgba(255,107,157,0.8);
+  }
+  .gameover .final {
+    font-size: 20px;
+    color: #ffd966;
+  }
+  .gameover button {
+    padding: 14px 36px;
+    font-size: 18px;
+    background: #ffd966;
+    color: #1a1a3e;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .install-hint {
+    position: fixed;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    pointer-events: none;
+  }
+  /* desktop layout */
+  @media (min-width: 768px) and (min-height: 600px) {
+    .app {
+      max-width: 700px;
+      flex-direction: row;
+      align-items: stretch;
+      padding: 16px;
+      gap: 16px;
+    }
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .controls { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="left-col">
+    <div class="header">
+      <div class="info">
+        <div class="label">SCORE</div>
+        <div class="score" id="score">0</div>
+        <div class="chain" id="chain"></div>
+      </div>
+      <div class="next-block">
+        <div class="label">NEXT</div>
+        <canvas id="nextCanvas" width="60" height="120"></canvas>
+      </div>
+    </div>
+    <div class="board-wrap">
+      <canvas id="board" width="240" height="480"></canvas>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="dpad">
+      <button class="btn" data-act="left">←</button>
+      <button class="btn" data-act="down">▼</button>
+      <button class="btn" data-act="right">→</button>
+    </div>
+    <div class="actions">
+      <button class="btn" data-act="rotL">↺</button>
+      <button class="btn" data-act="rotR">↻</button>
+      <button class="btn wide" data-act="drop">⤓ HARD</button>
+    </div>
+  </div>
+</div>
+
+<div class="gameover" id="gameover">
+  <h1>GAME OVER</h1>
+  <div class="final" id="finalScore"></div>
+  <button onclick="restart()">もう一度</button>
+</div>
+
+<div class="install-hint" id="installHint"></div>
+
+<script>
+// PWA service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+const COLS = 6, ROWS = 12, CELL = 40;
+const COLORS = { 1:'#ff4d6d', 2:'#4dd2ff', 3:'#7fff7f', 4:'#ffe066', 5:'#c77dff' };
+const COLOR_KEYS = [1,2,3,4,5];
+
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const nextCanvas = document.getElementById('nextCanvas');
+const nctx = nextCanvas.getContext('2d');
+
+// HiDPI
+const dpr = window.devicePixelRatio || 1;
+function setupHiDPI(c, w, h) {
+  c.width = w * dpr;
+  c.height = h * dpr;
+  c.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+}
+setupHiDPI(canvas, COLS*CELL, ROWS*CELL);
+setupHiDPI(nextCanvas, 60, 120);
+
+let grid, current, nextPair, score, chainCount, dropTimer, dropInterval, lastTime, state, popTimer, popList, lockDelay;
+const lockMax = 400;
+
+function newGrid() { return Array.from({length: ROWS}, () => Array(COLS).fill(0)); }
+function randPair() {
+  return { c1: COLOR_KEYS[Math.floor(Math.random()*COLOR_KEYS.length)],
+           c2: COLOR_KEYS[Math.floor(Math.random()*COLOR_KEYS.length)] };
+}
+function spawn() {
+  const p = nextPair || randPair();
+  nextPair = randPair();
+  current = { x: 2, y: 0, rot: 0, c1: p.c1, c2: p.c2 };
+  if (!canPlace(current.x, current.y, current.rot)) {
+    state = 'gameover';
+    document.getElementById('finalScore').textContent = 'スコア: ' + score;
+    document.getElementById('gameover').classList.add('show');
+  }
+  lockDelay = 0;
+}
+function getCells(p) {
+  const r = p.rot;
+  if (r === 0) return [{x:p.x, y:p.y, c:p.c1}, {x:p.x, y:p.y+1, c:p.c2}];
+  if (r === 1) return [{x:p.x, y:p.y, c:p.c1}, {x:p.x+1, y:p.y, c:p.c2}];
+  if (r === 2) return [{x:p.x, y:p.y+1, c:p.c1}, {x:p.x, y:p.y, c:p.c2}];
+  if (r === 3) return [{x:p.x, y:p.y, c:p.c1}, {x:p.x-1, y:p.y, c:p.c2}];
+}
+function canPlace(x, y, rot) {
+  const test = { x, y, rot, c1: 1, c2: 1 };
+  for (const c of getCells(test)) {
+    if (c.x < 0 || c.x >= COLS || c.y >= ROWS) return false;
+    if (c.y >= 0 && grid[c.y][c.x] !== 0) return false;
+  }
+  return true;
+}
+function tryMove(dx, dy) {
+  if (canPlace(current.x+dx, current.y+dy, current.rot)) {
+    current.x += dx; current.y += dy;
+    return true;
+  }
+  return false;
+}
+function tryRotate(dir) {
+  const newRot = (current.rot + dir + 4) % 4;
+  if (canPlace(current.x, current.y, newRot)) { current.rot = newRot; return true; }
+  for (const dx of [-1, 1, -2, 2]) {
+    if (canPlace(current.x+dx, current.y, newRot)) { current.x += dx; current.rot = newRot; return true; }
+  }
+  if (canPlace(current.x, current.y-1, newRot)) { current.y -= 1; current.rot = newRot; return true; }
+  return false;
+}
+function lockPair() {
+  for (const c of getCells(current)) {
+    if (c.y >= 0 && c.y < ROWS && c.x >= 0 && c.x < COLS) grid[c.y][c.x] = c.c;
+  }
+  current = null;
+  applyGravity();
+  state = 'check';
+}
+function applyGravity() {
+  for (let x = 0; x < COLS; x++) {
+    let writeY = ROWS - 1;
+    for (let y = ROWS - 1; y >= 0; y--) {
+      if (grid[y][x] !== 0) {
+        const v = grid[y][x]; grid[y][x] = 0; grid[writeY][x] = v; writeY--;
+      }
+    }
+  }
+}
+function findGroups() {
+  const visited = Array.from({length: ROWS}, () => Array(COLS).fill(false));
+  const groups = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (grid[y][x] === 0 || visited[y][x]) continue;
+    const color = grid[y][x];
+    const stack = [[x,y]];
+    const group = [];
+    while (stack.length) {
+      const [cx,cy] = stack.pop();
+      if (cx<0||cx>=COLS||cy<0||cy>=ROWS) continue;
+      if (visited[cy][cx]) continue;
+      if (grid[cy][cx] !== color) continue;
+      visited[cy][cx] = true;
+      group.push([cx,cy]);
+      stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+    }
+    if (group.length >= 4) groups.push(group);
+  }
+  return groups;
+}
+function checkPop() {
+  const groups = findGroups();
+  if (groups.length === 0) {
+    chainCount = 0;
+    document.getElementById('chain').textContent = '';
+    spawn();
+    state = 'play';
+    return;
+  }
+  chainCount++;
+  popList = [];
+  let popped = 0;
+  const colorsCleared = new Set();
+  for (const g of groups) {
+    popped += g.length;
+    for (const [x,y] of g) { popList.push([x,y]); colorsCleared.add(grid[y][x]); }
+  }
+  const chainBonus = [0,8,16,32,64,96,128,160,192,224,256,288,320];
+  const colorBonus = [0,0,3,6,12,24];
+  const groupBonus = [0,0,0,0,0,2,3,4,5,6,7,10];
+  let cb = chainBonus[Math.min(chainCount, chainBonus.length-1)];
+  let colb = colorBonus[Math.min(colorsCleared.size, colorBonus.length-1)];
+  let gb = 0;
+  for (const g of groups) gb += groupBonus[Math.min(g.length, groupBonus.length-1)];
+  const bonus = Math.max(1, cb + colb + gb);
+  score += popped * 10 * bonus;
+  document.getElementById('score').textContent = score;
+  if (chainCount >= 2) document.getElementById('chain').textContent = chainCount + ' れんさ！';
+  state = 'popping';
+  popTimer = 400;
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+function finishPop() {
+  for (const [x,y] of popList) grid[y][x] = 0;
+  popList = [];
+  applyGravity();
+  state = 'check';
+}
+function update(dt) {
+  if (state === 'play') {
+    dropTimer += dt;
+    if (dropTimer >= dropInterval) {
+      dropTimer = 0;
+      if (!tryMove(0, 1)) {
+        lockDelay += dropInterval;
+        if (lockDelay >= lockMax) lockPair();
+      } else lockDelay = 0;
+    }
+  } else if (state === 'popping') {
+    popTimer -= dt;
+    if (popTimer <= 0) finishPop();
+  } else if (state === 'check') checkPop();
+}
+function shade(hex, amt) {
+  const num = parseInt(hex.slice(1),16);
+  let r = (num>>16) + amt, gC = ((num>>8)&0xff) + amt, b = (num&0xff) + amt;
+  r = Math.max(0, Math.min(255, r)); gC = Math.max(0, Math.min(255, gC)); b = Math.max(0, Math.min(255, b));
+  return '#' + ((r<<16)|(gC<<8)|b).toString(16).padStart(6,'0');
+}
+function drawPuyo(g, x, y, color, alpha=1, size=CELL) {
+  if (!color) return;
+  const cx = x*size + size/2, cy = y*size + size/2, r = size/2 - 3;
+  g.save();
+  g.globalAlpha = alpha;
+  const grad = g.createRadialGradient(cx-r/3, cy-r/3, r/4, cx, cy, r);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.3, COLORS[color]);
+  grad.addColorStop(1, shade(COLORS[color], -40));
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(cx, cy, r, 0, Math.PI*2); g.fill();
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(cx-r/3, cy-r/4, r/4, 0, Math.PI*2);
+  g.arc(cx+r/3, cy-r/4, r/4, 0, Math.PI*2);
+  g.fill();
+  g.fillStyle = '#000';
+  g.beginPath();
+  g.arc(cx-r/3+1, cy-r/4+1, r/8, 0, Math.PI*2);
+  g.arc(cx+r/3+1, cy-r/4+1, r/8, 0, Math.PI*2);
+  g.fill();
+  g.restore();
+}
+function render() {
+  ctx.clearRect(0,0,COLS*CELL,ROWS*CELL);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 1; x < COLS; x++) { ctx.beginPath(); ctx.moveTo(x*CELL, 0); ctx.lineTo(x*CELL, ROWS*CELL); ctx.stroke(); }
+  for (let y = 1; y < ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y*CELL); ctx.lineTo(COLS*CELL, y*CELL); ctx.stroke(); }
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (grid[y][x]) {
+      let alpha = 1;
+      if (state === 'popping' && popList.some(p => p[0]===x && p[1]===y)) {
+        alpha = 0.3 + 0.7 * Math.abs(Math.sin(popTimer*0.02));
+      }
+      drawPuyo(ctx, x, y, grid[y][x], alpha);
+    }
+  }
+  if (current) for (const c of getCells(current)) if (c.y >= 0) drawPuyo(ctx, c.x, c.y, c.c);
+  nctx.clearRect(0,0,60,120);
+  if (nextPair) {
+    drawPuyo(nctx, 0.25, 0.25, nextPair.c1, 1, 30);
+    drawPuyo(nctx, 0.25, 1.25, nextPair.c2, 1, 30);
+  }
+}
+function loop(t) {
+  if (!lastTime) lastTime = t;
+  const dt = t - lastTime; lastTime = t;
+  if (state !== 'gameover') update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+// input handling
+function doAction(act) {
+  if (state === 'gameover' || state !== 'play' || !current) return;
+  switch (act) {
+    case 'left': tryMove(-1,0); break;
+    case 'right': tryMove(1,0); break;
+    case 'down':
+      if (tryMove(0,1)) { dropTimer = 0; score += 1; document.getElementById('score').textContent = score; }
+      break;
+    case 'rotL': tryRotate(-1); break;
+    case 'rotR': tryRotate(1); break;
+    case 'drop':
+      while (tryMove(0,1)) score += 2;
+      document.getElementById('score').textContent = score;
+      lockPair();
+      if (navigator.vibrate) navigator.vibrate(15);
+      break;
+  }
+}
+
+// keyboard
+document.addEventListener('keydown', (e) => {
+  const map = { ArrowLeft:'left', ArrowRight:'right', ArrowDown:'down',
+                ArrowUp:'rotR', x:'rotR', X:'rotR', z:'rotL', Z:'rotL', ' ':'drop' };
+  const act = map[e.key];
+  if (act) { doAction(act); e.preventDefault(); }
+});
+
+// on-screen buttons (with auto-repeat for left/right/down)
+document.querySelectorAll('button[data-act]').forEach(btn => {
+  let repeatTimer = null, holdTimer = null;
+  const act = btn.dataset.act;
+  const repeatable = (act === 'left' || act === 'right' || act === 'down');
+  const start = (e) => {
+    e.preventDefault();
+    doAction(act);
+    if (repeatable) {
+      holdTimer = setTimeout(() => {
+        repeatTimer = setInterval(() => doAction(act), 80);
+      }, 250);
+    }
+  };
+  const stop = () => {
+    clearTimeout(holdTimer); clearInterval(repeatTimer);
+    holdTimer = repeatTimer = null;
+  };
+  btn.addEventListener('touchstart', start, { passive: false });
+  btn.addEventListener('touchend', stop);
+  btn.addEventListener('touchcancel', stop);
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('mouseup', stop);
+  btn.addEventListener('mouseleave', stop);
+});
+
+// swipe + tap on board
+let touchStart = null;
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), moved: false };
+  }
+  e.preventDefault();
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  if (!touchStart) return;
+  const dx = e.touches[0].clientX - touchStart.x;
+  const dy = e.touches[0].clientY - touchStart.y;
+  const rect = canvas.getBoundingClientRect();
+  const cellPx = rect.width / COLS;
+  if (Math.abs(dx) >= cellPx) {
+    const steps = Math.trunc(dx / cellPx);
+    for (let i = 0; i < Math.abs(steps); i++) doAction(steps > 0 ? 'right' : 'left');
+    touchStart.x += steps * cellPx;
+    touchStart.moved = true;
+  }
+  if (dy > cellPx * 1.2) {
+    doAction('down');
+    touchStart.y += cellPx;
+    touchStart.moved = true;
+  }
+  e.preventDefault();
+}, { passive: false });
+canvas.addEventListener('touchend', (e) => {
+  if (touchStart && !touchStart.moved && Date.now() - touchStart.t < 250) {
+    doAction('rotR');
+  }
+  touchStart = null;
+  e.preventDefault();
+}, { passive: false });
+
+function restart() {
+  grid = newGrid();
+  score = 0; chainCount = 0; current = null;
+  nextPair = randPair();
+  state = 'play'; dropTimer = 0; dropInterval = 600; lockDelay = 0;
+  popList = []; popTimer = 0;
+  document.getElementById('score').textContent = '0';
+  document.getElementById('chain').textContent = '';
+  document.getElementById('gameover').classList.remove('show');
+  spawn();
+}
+
+// install hint
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+if (!isStandalone) {
+  const hint = document.getElementById('installHint');
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  hint.textContent = isIOS ? '共有 → ホーム画面に追加でアプリ化' : 'メニュー → ホーム画面に追加でアプリ化';
+  setTimeout(() => hint.style.display = 'none', 6000);
+}
+
+restart();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
